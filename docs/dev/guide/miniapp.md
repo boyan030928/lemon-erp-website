@@ -2,94 +2,33 @@
 order: 16
 ---
 
-# 微信小程序开发
+# 微信小程序与 H5 开发
 
-`lemon-mp` 是柠檬ERP 的微信小程序端，用 uni-app（Vue 3）开发、编译为微信小程序。它只放随时随地、操作轻、能用上手机能力（扫码、拍照、拨号、振动）的功能：审批、工作台与消息、员工自助、项目工时、销售外勤、扫码作业与报工、设备与质量。后端接口与 Web 端完全共用，权限、数据权限、多租户都由后端控制，小程序只是另一个前端。
-
-本页说明项目结构、本地开发、配置、登录绑定与审批提醒的实现、新增一个功能入口的完整步骤，以及发布上线的注意事项。
-
-## 功能取舍
-
-| 放进小程序 | 留在电脑端 |
-| --- | --- |
-| 审批：待办 / 已办 / 我发起的 / 抄送我的，同意、拒绝、转交、撤回；发起申请（流程中心设计的表单）；审批提醒（微信订阅消息） | 系统配置：菜单、角色、字典、参数、租户、打印模板、编码规则、第三方集成 |
-| 工作台（待办汇总、经营概览）、站内消息 | 流程设计器、表单设计、BI 多维分析、自定义报表、数据大屏 |
-| 员工自助：打卡、考勤日历、假期余额、请假加班申请与撤销、工资条、绩效自评与评分；项目工时填报与审核 | 字段多、明细行多的单据录入：采购 / 销售订单（需审批，手机录入列为后续计划；订单出入库可用拣货、扫码收货）、BOM、工艺路线、凭证、工资表、MRP、成本核算、结账 |
-| 销售与服务：客户、联系人拨号、写跟进（拍照）、今日待跟进、线索录入与转化、商机推进、服务工单受理与处理、销售订单进度、快速开单（销售出库直接开单）；商品速查（库存与按个人设置显示的一种价格，价格按权限由后端过滤；点击看图片、库存分布、售价 / 进价历史，长按更多）；单据草稿（销售出库、采购入库草稿的审核记账、删除）；保存并审核后打印 / 分享 PDF（后端生成 PDF，用其他应用打开打印或转发） | Excel 导入导出、供应商 / 经销商门户、套打与打印模板设计 |
-| 仓储生产：库存查询（均价、库存金额）与经营历史、扫码收货、调拨验收（在途调拨扫码分批验收、登记差异）、快速入库（采购入库直接开单：扫码选商品、辅助单位、默认进价、批次与有效期、序列号、库位推荐）、上架、拣货、盘点（盘盈成本价）、生产报工 | 工单指派、配件领用、不合格品评审处置、检验方案维护 |
-| 设备与质量：设备台账（扫码）、保养维修登记与处理、检验录入、不合格品登记 | |
-
-新增功能时按同样的原则取舍：需要大屏幕、大量录入、复杂配置的留在 Web 端；小程序中遇到这类操作时提示「请在电脑端处理」。
-
-各功能区使用的后端接口与入口权限：
-
-| 功能区 | 后端接口 | 入口权限 |
-| --- | --- | --- |
-| 审批（详情中单据的附件：图片缩略图点击预览，其他文件点击打开，`utils/attachment.js`，见 [接入审批流 · 单据附件](./approval#单据附件)） | `/workflow/task/*`、`/workflow/instance/*`、`/workflow/copy`、`/workflow/start/*`、`/workflow/identity/users`、`/system/attachment`（按是否参与审批放行） | `wf:task:todo` / `wf:task:done` / `wf:instance:mine` / `wf:copy:list` 任一；发起 `wf:start:list` |
-| 工作台、消息 | `/dashboard/business`、`/dashboard/todos`、`/system/message/*` | 登录即可 |
-| 通知公告（`pkg-notice`：工作台入口、消息页未读公告提示、列表与详情，正文用 `rich-text` 显示，附件下载后打开） | `/system/notice/my*`、`/system/attachment` | 登录即可 |
-| 员工自助 | `/hr/self/*`、`/hr/perf/appraisal/{id}` | 登录即可（需关联员工档案） |
-| 项目工时 | `/pm/my/timesheet`、`/pm/my/timesheet/tasks`、`/pm/my/tasks`、`/pm/timesheet`、`/pm/timesheet/review` | 填报登录即可（须为项目成员）：选择任务用 `GET /pm/my/timesheet/tasks?projectId=`（本人参与的项目的任务树，不需要项目权限，读取失败时改用 `/pm/my/tasks`）；审核 `pm:timesheet:list`，「待审批」分段请求 `/pm/timesheet` 时带 `excludeSelf=true`（不列出本人的工时，与 Web 端工时审批一致） |
-| 销售与服务（订单详情的单据备注 `pkg-crm/order/notes`：查看订单及其出库单的备注，追加需要 `scm:docNote:add`） | `/crm/*`、`/scm/sales/order`、`/bi/trace/order/sales/{id}`、`/system/attachment/*`、`/scm/doc-note` | `crm:customer:list`、`crm:followup:list`、`crm:lead:list`、`crm:opp:list`、`crm:ticket:list`、`scm:sales:list` |
-| 商品速查 | `/scm/quick-lookup/*`、`/profile/settings/quickLookup`、`POST /wms/material/images/urls`、`/scm/pricing/reference` | `scm:quickLookup:list` |
-| 单据草稿 | `/scm/{salesOut,purchaseIn}/drafts/*` | `scm:salesOut:list` / `scm:purchaseIn:list`（且业务参数 `scm.tradeDoc.draft` 开启），审核 `scm:{kind}:post`、删除 `scm:{kind}:remove`（草稿删除，原来与新增共用 `:add`） |
-| 快速开单 | `/scm/customer/options`、`/wms/material/options`、`/wms/material/{id}/units`、`/scm/pricing/default`、`/scm/pricing/reference`、`/scm/promotion/preview`、`/wms/stock`、`/fin/account/options`、`/fin/account/scopes`、`/scm/supplier/carrier-options`（运费）、`POST /scm/salesOut`（业务参数 `scm.tradeDoc.draft` 开启时可 `POST /scm/salesOut/drafts` 存草稿，见[手机开单的保存、草稿与打印](#手机开单的保存、草稿与打印)）、`/system/biz-rule/values` | `scm:salesOut:add`，且业务参数 `scm.directDoc.enabled` 开启 |
-| 扫码作业 | 库存查询显示「下限 ~ 上限」，低于下限标红、高于上限标橙，分仓库预警显示低于 / 高于的仓库数，可只看低于下限（`lowStock`）或高于上限（`highStock`），预警由后端按物料的预警方式判断（见 [物料资料 · 库存上下限](./material#库存上下限)）；积压分析（`pkg-wms/overstock`，与 Web 端同一接口）；调拨验收（`pkg-wms/transfer`，列表按 `transitState=PENDING` 查未完结的在途调拨，`GET /wms/transfer/{id}/transit` 取未到的序列号，`POST /wms/transfer/{id}/receive` 提交，非序列号物料可登记差异，验收日期为当天；首页待办 `/wms/transfer` 经 `config/entries` 转到该页面，见 [在途调拨](./stock-cost#在途调拨)）。`/wms/*`（含经营历史 `/wms/stock/history`）、`/bi/jxc/overstock`（积压分析）、`/scm/purchaseIn`（扫码收货、快速入库；`scm.tradeDoc.draft` 开启时可存草稿 `/scm/purchaseIn/drafts`）、`/scm/supplier/options`（快速入库选供应商）、`/scm/delivery/*`、`/mes/wo/*` | `wms:stock:list`、`bi:jxc:overstock`（积压分析入口）、`scm:purchaseIn:add`（快速入库还要业务参数 `scm.directDoc.enabled` 开启）、`wms:transfer:add`（上架）、`wms:transfer:receive`（调拨验收）、`scm:delivery:pick`、`wms:check:edit`、`mes:wo:report` + `mes:wo:list` |
-| 设备与质量 | `/mes/equipment`、`/mes/maintenance/*`、`/mes/inspection/*`、`/qms/plan/match`、`/qms/ncr` | `mes:equipment:list`、`mes:maintain:list`、`mes:qc:list`、`qms:ncr:list` |
-
-为小程序补充的后端能力：
-
-- 跟进记录登记为可挂附件的业务类型 `crm_followup`（`CrmRecordTypes`，用于现场照片）：查看权限与跟进列表一致（`crm:followup:list`、`crm:customer:list`、`crm:lead:list`、`crm:opp:list` 任一），上传需要 `crm:followup:add`，按跟进人、部门做数据权限。
-- `POST /system/attachment/batch?bizType=`：请求体为记录 ID 列表，按记录分组返回附件信息（不含文件内容），用于列表中的缩略图，见 [文件与附件](../architecture/file)。
-- 销售 / 采购订单查询参数 `partnerName`：按往来单位名称或编码搜索。
-- 物料主图：物料下拉、库存查询返回 `imageUrl`（公开文件地址），库存查询、快速开单的商品搜索显示缩略图（`utils/request.js` 的 `fileUrl` 转为完整地址，库存查询点击用 `uni.previewImage` 查看大图）；库存明细显示批次的生产日期。见 [物料资料与批次管理](./material#商品图片)。
+![工作站与手机端共用业务页](/images/edition/mobile.jpg)
 
 ## 技术栈与项目结构
 
-| 分类 | 技术 | 版本 |
-| --- | --- | --- |
-| 框架 | uni-app（`@dcloudio/*`，Vite 插件 `@dcloudio/vite-plugin-uni`） | 3.0.0-5020620260917001 |
-| 视图 | Vue（`<script setup>` 组合式 API） | 3.4.21 |
-| 构建 | Vite、Sass | 5.2.8、1.77.8 |
-| 目标平台 | 微信小程序（`mp-weixin`）；H5 只用于浏览器调试 | - |
+基于 uni-app 和 Vue 3，在 lemon-mp 中分别构建 H5 与微信小程序。电脑端共享文件通过 @web 别名引用。
 
-小程序没有引入 UI 组件库、状态管理库和 vue-i18n，界面由自带的 `l-*` 组件和全局样式组成，状态用 `reactive` 模块，多语言是一个最小实现（见下文）。
 
-```
-lemon-mp
-├── package.json                脚本：dev:mp-weixin、build:mp-weixin、dev:h5、build:h5、i18n:check
-├── vite.config.js              uni 插件；H5 调试时 /api 代理；@web 别名指向 ../lemon-web/src
-├── .env.example                VITE_API_BASE 示例，复制为 .env
-├── project.config.json         微信开发者工具的项目配置
-├── scripts/check-i18n.mjs      多语言检查（npm run i18n:check）
-└── src
-    ├── main.js                 createSSRApp，注册全局 $t
-    ├── App.vue                 onLaunch：设置底部导航文字、加载订阅消息配置；全局样式（l-btn、l-footer、l-item、l-search 等）
-    ├── manifest.json           应用名称、mp-weixin.appid、分包优化、H5 路由模式
-    ├── pages.json              页面与分包、easycom 规则、底部导航、预下载
-    ├── uni.scss                全局 SCSS 变量（$l-primary、$l-bg、$l-radius 等，与 Web 端主题色一致）
-    ├── pages                   主包：工作台 index、审批 approval、消息 message、我的 mine（含修改密码 password）、登录 login
-    ├── pkg-approval            分包：审批详情、发起申请
-    ├── pkg-hr                  分包：打卡、考勤、请假加班、工资条、绩效
-    ├── pkg-pm                  分包：我的工时、填报、工时审核
-    ├── pkg-crm                 分包：客户、跟进、商机、销售订单、线索、服务工单（photos.js 跟进照片）
-    ├── pkg-wms                 分包：库存、经营历史、积压分析 overstock/、快速开单、快速入库、商品速查、单据草稿、收货、调拨验收 transfer/、上架、拣货、盘点、报工（mobile.js / mobile.scss 扫码作业公共逻辑；
-    │                           sale/ 快速开单的明细行 SaleRow.vue、运费 SaleFreight.vue、lines.js、gifts.js；purchase/ 快速入库；lookup/ 商品速查（voice.js 语音）；
-    │                           draft/ 单据草稿；tradeSave.js 保存方式；print.js 打印 / 分享 PDF；components/ 搜索弹层、价格参考弹层）
-    ├── pkg-mes                 分包：设备、保养维修、质量检验、不合格品
-    ├── pkg-notice              分包：通知公告列表、详情（markdown.js 正文转 rich-text）
-    ├── api/<区>.js              接口封装：auth、workflow、dashboard、message、notice、hr、pm、crm、wms、mes
-    ├── config/entries          工作台入口登记：index.js 汇总，<区>.js 每个功能区一个文件
-    ├── components/l-*          通用组件（easycom 自动引入）
-    ├── composables             usePaged、useAction（runAction、scanCode、vibrate）、useTitle
-    ├── locales                 index.js 最小多语言实现；zh-CN/、en-US/ 下按区的 <区>.js
-    ├── store                   user（当前用户、权限 hasPerm）、dict（字典缓存 useDict）、bizRules（前端可读的业务参数）
-    ├── utils                   request（请求封装）、auth（令牌）、session（登录后处理、登录检查）、subscribe（订阅消息）、
-    │                           tabbar（底部导航文字与未读角标）、format（金额、数量、时间格式化）
-    └── static                  logo、底部导航图标 tab/、l-cell 使用的白色线条图标 icons/
-```
 
-主包只放底部导航的四个页面、登录和修改密码；每个功能区一个分包，首次进入时才下载，主包体积保持在微信的限制以内。`pages.json` 中给审批页配置了 `preloadRule`，进入审批页时预下载 `pkg-approval`。分包页面的地址带分包根目录，例如 `/pkg-crm/lead/index`。
+| 文件或目录 | 修改点 |
+| --- | --- |
+| `lemon-mp/src/pages.json` | 主包、分包、标题和底栏。主入口为工作站、审批、私信、站内信、我的。新页面要登记到对应包。 |
+| `src/config/entries/catalog.js`、`mobilePages.js` | 根据当前用户可见菜单选择手机页面，处理业务链接、搜索、专用页和动态 AI 菜单。 |
+| `src/pkg-business/resources.js` | 登记通用查询接口、筛选及详情映射。菜单路径和接口不一致时明确配置。通用页从可见菜单解析 ID。 |
+| `src/pkg-pm`、`src/pkg-studio` | 日报、项目工时、会话详情及 AI 业务页面。新增写操作要分别处理校验、提交中状态、结果刷新及返回导航。 |
+| `src/utils/request.js`、`vite.config.js` | H5 默认走同源 `/api`，开发代理目标来自 `VITE_PROXY_TARGET`。`@web` 引用同仓 Web 代码。只在注册的适用页面注入小柠入口。 |
+
+页面可打开只说明入口可用。每个新增菜单要分别核对查询、详情、录入、审核、导出、扫码和附件能力。通用查询页不会自动获得电脑端表单。维护 `docs/mobile-coverage.md` 时注明实际支持的动作。H5 真机访问不能把手机自己的 `localhost` 当开发电脑地址，实时扫码需设备信任的 HTTPS 和相机权限。局域网辅助脚本及证书操作见 `lemon-mp/README.md`。
+
+## 新增一个功能入口
+
+先确定页面属于专用操作还是通用查询。专用页在 pages.json 对应分包注册并接入 config/entries，通用页在 pkg-business/resources.js 注册查询映射。检查搜索、导航、提醒链接和菜单授权。按客户端分别测试返回、刷新、扫码和草稿提交。
+
+## 小程序与预览包
+
+将 `VITE_API_BASE` 改为已登记的 HTTPS 服务根地址并包含 `/api`。校验 `src/manifest.json` 的应用配置，使用 `npm.cmd --prefix lemon-mp run dev:mp-weixin` 后导入 `lemon-mp/dist/dev/mp-weixin`。正式构建使用 `build:mp-weixin` 及 `dist/build/mp-weixin`。`build:preview` 和 `build:preview:mp-weixin` 使用合成数据，产物在 `dist/preview`，联调和生产需使用正常构建。
 
 ## 本地开发
 
@@ -109,12 +48,12 @@ npm run dev:mp-weixin        # 监听编译到 dist/dev/mp-weixin
 | `npm run dev:mp-weixin` | 开发编译到 `dist/dev/mp-weixin`，用微信开发者工具打开 |
 | `npm run build:mp-weixin` | 发布包 `dist/build/mp-weixin`（压缩），用于上传 |
 | `npm run dev:h5` | 浏览器调试（没有微信登录，直接用账号密码登录） |
-| `npm run build:h5` | 构建 H5 版本（只用于调试，不作为正式的移动端发布） |
+| `npm run build:h5` | 构建 H5 版本（手机网页构建，部署时配置同源代理） |
 | `npm run i18n:check` | 多语言检查，见下文「多语言」 |
 
 ### 接口地址
 
-`.env` 中的 `VITE_API_BASE` 是后端接口地址，**包含 context-path `/api`**，在 `utils/request.js` 中读取（未设置时为 `http://localhost:8080/api`）：
+`.env` 中的 `VITE_API_BASE` 是后端接口地址，**包含 context-path `/api`**，在 `utils/request.js` 中读取（H5 默认 `/api`，小程序开发默认 `http://localhost:8080/api`）：
 
 ```properties
 # 后端接口地址（含 context-path /api）。小程序正式版必须是已在微信公众平台配置的 HTTPS 合法域名
@@ -360,177 +299,6 @@ access_token 由 `WeChatMiniClient.accessToken` 从 `/cgi-bin/token` 获取，�
 
 业务模块继续只通过 `framework/message/MessageSender` 发送站内消息，不需要知道订阅消息的存在；想让某类消息也推送到小程序时，把它的类别加到 `subscribe.categories`，并确认点击后打开的页面（`subscribe.page`）合适。
 
-## 新增一个功能入口
-
-以「合同查询」为例（只读列表，按客户名称或合同编号搜索），说明在小程序中新增一个页面和工作台入口的完整步骤。后端接口 `GET /crm/contract` 已存在（需要 `crm:contract:list`、`crm:opp:list`、`crm:customer:list` 之一，按数据权限返回），Web 端菜单路由为 `/crm/contract`。
-
-### 1. 在 pages.json 中登记页面
-
-属于已有功能区的页面加到对应分包的 `pages` 中；新的功能区新建分包（目录 `src/pkg-<区>`，`root` 与目录同名）：
-
-```json
-{
-  "root": "pkg-crm",
-  "pages": [
-    { "path": "contract/index", "style": { "navigationBarTitleText": "合同", "enablePullDownRefresh": true } }
-  ]
-}
-```
-
-- `navigationBarTitleText` 只能写一种语言（中文），运行时由页面的 `useTitle` 按界面语言重新设置；
-- 列表页开启 `enablePullDownRefresh`，配合 `usePaged` 下拉刷新；
-- 不要把功能页面放进主包 `pages`，主包只放底部导航页、登录和修改密码。
-
-### 2. 封装接口
-
-在 `src/api/<区>.js` 中添加，路径与 Web 端相同（不含 `/api`）：
-
-```js
-// src/api/crm.js
-/** 销售合同：{ current, size, keyword, status, customerId }（数据权限由后端处理） */
-export const pageContracts = (params) => get('/crm/contract', params)
-```
-
-`utils/request.js` 提供 `get(url, params, opts)`、`post(url, data, opts)`、`put`、`del`、`upload(url, filePath, formData)`：
-
-- `params` 拼接为查询参数，值为 `null` / `undefined` / 空字符串的忽略，数组按逗号连接；
-- 返回 `R.data`；出错时已弹出提示并 reject，错误对象带 `handled` 标记，页面不需要再提示，`catch` 后直接返回即可；
-- `{ silent: true }` 不弹出错误提示，用于可选的数据（如没有权限时不显示的卡片）；
-- 下载需要令牌的附件不能直接作为 `<image>` 的地址，用 `utils/attachment.js`（各分包共用：`listAttachments(bizType, bizId, silent)`、`downloadAttachment(id)` 用 `uni.downloadFile` 带上 `Authorization` 头下载为临时文件并按附件 ID 缓存、`openAttachmentFile` 用 `uni.openDocument` 打开非图片文件），或参照 `pkg-crm/photos.js`。
-
-### 3. 语言包
-
-在 `src/locales/zh-CN/<区>.js` 和 `src/locales/en-US/<区>.js` 中添加同样的键（文件名即键的第一段）：
-
-```js
-// src/locales/zh-CN/crm.js
-export default {
-  entry: { /* ... */ contract: '合同' },
-  contract: {
-    title: '合同',
-    searchPh: '搜索合同名称、编号、客户',
-    signDate: '签订 {date}'
-  }
-}
-
-// src/locales/en-US/crm.js
-export default {
-  entry: { /* ... */ contract: 'Contracts' },
-  contract: {
-    title: 'Contracts',
-    searchPh: 'Search name, number or customer',
-    signDate: 'Signed {date}'
-  }
-}
-```
-
-### 4. 页面
-
-```vue
-<!-- src/pkg-crm/contract/index.vue -->
-<template>
-  <view>
-    <view class="l-search">
-      <input v-model="keyword" :placeholder="t('crm.contract.searchPh')" placeholder-class="l-placeholder" confirm-type="search" @confirm="paged.refresh()" />
-    </view>
-    <view v-for="c in paged.list" :key="c.id" class="l-item">
-      <view class="l-item__head">
-        <text class="l-item__title">{{ c.name }}</text>
-        <l-tag :text="dictText(dict.crm_contract_status, c.status)" :color="dictColor(dict.crm_contract_status, c.status)" />
-      </view>
-      <view class="l-item__desc">{{ [c.contractNo, c.customerName].filter(Boolean).join(' · ') }}</view>
-      <view class="l-item__desc">
-        {{ money(c.amount) }}<text v-if="c.status === SalesContractStatus.ACTIVE && c.signDate"> · {{ t('crm.contract.signDate', { date: c.signDate }) }}</text>
-      </view>
-    </view>
-    <l-empty v-if="paged.loaded && !paged.list.length" />
-    <l-load-more v-else-if="paged.list.length" :status="paged.status" />
-  </view>
-</template>
-
-<script setup>
-import { ref } from 'vue'
-import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
-import { useI18n } from '@/locales'
-import { SalesContractStatus } from '@web/constants/enums'
-import { pageContracts } from '@/api/crm'
-import { usePaged } from '@/composables/usePaged'
-import { useTitle } from '@/composables/useTitle'
-import { dictColor, dictText, useDict } from '@/store/dict'
-import { money } from '@/utils/format'
-
-const { t } = useI18n()
-useTitle('crm.contract.title')
-const dict = useDict('crm_contract_status')
-const keyword = ref('')
-const paged = usePaged((p) => pageContracts({ ...p, keyword: keyword.value.trim() }))
-
-onLoad(() => paged.refresh())
-onPullDownRefresh(() => paged.refresh())
-onReachBottom(() => paged.more())
-</script>
-```
-
-要点：
-
-- 状态比较用 `@web/constants/enums` 中由后端枚举生成的常量（`SalesContractStatus.ACTIVE`），不写 `'ACTIVE'` 这样的字符串字面量；
-- 字典用 `useDict(类型...)` 加载（同一类型只请求一次），`dictText` 取标签、`dictColor` 取 Web 端字典的 `tagColor` 交给 `l-tag`；英文界面自动使用 Web 端的字典译文；
-- 页面中不写中文，全部用 `t('键')`（模板中也可以用 `$t`）；
-- 按钮级权限用 `hasPerm('crm:contract:add')`（`store/user`）判断是否显示，与 Web 端的 `v-perm` 对应；最终仍以后端 `@PreAuthorize` 为准。**要写在 `computed` 或模板中**（例如 `const canAdd = computed(() => hasPerm('crm:contract:add'))`）：小程序冷启动或从链接直接打开分包页面时用户信息可能还没加载，`hasPerm` 读取的是响应式状态，写在 `computed` 中用户信息加载后会自动更新；在 `setup` 顶层直接求值只会得到加载前的结果，按钮不显示；
-- 需要按权限决定加载哪些数据的页面，在 `onLoad` / `onShow` 中先 `await ensureUser()`（`store/user`，并发调用共用一次请求，没有令牌时直接返回）再加载。
-
-### 5. 登记工作台入口
-
-在 `src/config/entries/<区>.js` 中登记，新的功能区新建文件并在 `config/entries/index.js` 的 `ALL` 中加入：
-
-```js
-// src/config/entries/crm.js
-{
-  key: 'crm-contract',
-  group: 'sales',
-  title: 'crm.entry.contract',
-  color: '#2f54eb',
-  url: '/pkg-crm/contract/index',
-  // 与后端接口的权限一致：有任一权限即显示
-  perm: ['crm:contract:list', 'crm:opp:list', 'crm:customer:list'],
-  // 首页待办、站内消息中的 Web 端链接 /crm/contract... 转到本页
-  links: ['/crm/contract']
-}
-```
-
-| 字段 | 说明 |
-| --- | --- |
-| `key` | 唯一标识（「我的」页按 key 查找入口） |
-| `group` | 工作台分组：`office` 办公、`sales` 销售与服务、`warehouse` 仓储生产、`quality` 设备与质量（`GROUPS`，标题键为 `common.group.<分组>`） |
-| `title` | 入口名称的消息键；工作台图标显示名称的第一个字 |
-| `color` | 图标底色 |
-| `url` | 页面地址 |
-| `tab` | 是否底部导航页（用 `switchTab` 打开，不能带参数） |
-| `perm` | 有任一权限即显示（字符串或数组）；**不写**表示登录即可。注意写成空数组 `[]` 时任何人都看不到（超级管理员除外） |
-| `permAll` | 还必须同时具备的权限，例如报工入口 `perm: 'mes:wo:report'`、`permAll: ['mes:wo:list']`（报工页要查询工单） |
-| `links` | 对应的 Web 端路由前缀 |
-| `rule` | 布尔型业务参数的键，参数关闭时不显示入口，例如快速开单 `rule: 'scm.directDoc.enabled'`。参数读取完成前按开启处理，所以页面自身仍要检查参数 |
-
-**业务参数**：`store/bizRules.js` 与 Web 端 `useBizRules` 使用同一个接口 `GET /system/biz-rule/values?keys=...`，只能读到后端在 `BizRuleProvider.publicKeys()` 中声明为前端可读的参数（如 `ScmBizRules` 的 `scm.directDoc.enabled`、`scm.salesOut.lineWarehouse`）。`loadBizRules(keys)` 读取尚未缓存的参数（失败时不抛出），`bizRule(key, 默认值)` 响应式读取，默认值要与后端默认值一致；缓存在切换账号（`resetUser`）时清空。工作台加载时 `loadEntryRules()` 读取所有入口用到的参数。
-
-```js
-// pkg-wms/sale/index.vue：参数关闭时显示提示，不能开单
-await loadBizRules(['scm.directDoc.enabled', 'scm.salesOut.lineWarehouse'])
-disabled.value = bizRule('scm.directDoc.enabled', true) === false
-```
-
-入口的权限要与页面实际调用的接口权限一致，否则用户能看到入口、进入后接口返回 403。
-
-**链接转换**：工作台待办（`TodoProvider` 返回的 `link`）和站内消息的 `link` 都是 Web 端路由。`entryOfLink(link)` 去掉查询参数后，在当前用户可见的入口中按 `links` 前缀匹配（取最长的前缀），找到后 `openEntry` 打开对应页面，并把链接中的查询参数（筛选条件，例如库存的 `lowStock=1`、检验单的 `status=DRAFT`、服务工单的 `mine=1`）原样拼到小程序页面地址上，页面在 `onLoad(query)` 中按与 Web 端相同的参数名读取；找不到或没有权限时提示「该事项请在电脑端处理」。底部导航页不能带参数，`openEntry` 把链接暂存，由页面在 `onShow` 中用 `takeTabLink(url)` 取出（审批页据此切换到待办 / 我发起的等分段）。后端新增待办或消息时，如果希望小程序中可以直接处理，确认链接前缀已登记在某个入口的 `links` 中。
-
-### 6. 检查
-
-```bash
-npm run i18n:check
-```
-
-然后在微信开发者工具中分别用有权限、没有权限的账号检查入口是否显示，切换为 English 检查文字长度和布局，最后真机预览。
-
 ## 通用组件与组合函数
 
 `pages.json` 的 easycom 规则 `"^l-(.*)": "@/components/l-$1/l-$1.vue"` 让 `l-*` 组件在页面中无需导入即可使用。
@@ -758,7 +526,3 @@ npm run build:mp-weixin
 ::: tip 多租户
 所有租户共用同一个小程序，租户不需要单独发布。用户首次登录时输入租户名称、账号和密码完成绑定，之后按绑定自动进入对应租户。
 :::
-
-## 暂未提供
-
-打卡定位校验；Web 端跟进记录显示照片；工单指派、配件领用；不合格品照片（`qms_ncr` 未登记附件类型）；抄送已读状态。

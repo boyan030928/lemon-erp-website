@@ -8,6 +8,10 @@ order: 17
 
 示例沿用 [新增一个业务模块](./new-module) 中的「行政办公 → 用车申请」（`lemon-oa`，`OaCarRequestService`、`OaCarRequestMapper`、业务字典 `oa_car_type`）；数据整理没有合适的用车申请场景，以现有的供应商实现为例。
 
+::: tip 新版接入要点
+模型服务支持三种协议。个人报告来源应声明 `personal()`，手动报告明确选择数据来源，自动报告排除个人工作记录。另见 [模型与内置工具](../edition/assistant) 和 [智能报告与定时执行](../edition/reports)。
+:::
+
 ## 通用约定
 
 | 约定 | 说明 |

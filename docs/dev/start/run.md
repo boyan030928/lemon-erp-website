@@ -4,6 +4,10 @@ order: 2
 
 # 本地运行
 
+::: tip Windows 与企业定制版
+本节介绍上游通用环境。使用当前定制版请先获取企业授权源码，按 [本地安装与首次运行](../edition/run) 操作。已有数据库先查 [升级说明](../edition/upgrade)。
+:::
+
 本页介绍在本机初始化数据库、启动后端和前端的完整步骤。所有 Gradle 命令都在项目根目录执行。
 
 ::: tip 只想快速体验
@@ -56,7 +60,7 @@ $env:DB_PASSWORD="你的密码"; .\gradlew.bat bootRun
 | `REDIS_HOST` / `REDIS_PORT` | `localhost` / `6379` |
 | `REDIS_PASSWORD` | 空 |
 | `REDIS_DATABASE` | `0` |
-| `JWT_SECRET` | 内置的开发密钥（生产环境必须更换） |
+| `JWT_SECRET` | 默认在专用目录生成并持久化 |
 
 完整的配置项见 [配置说明](./config)。
 

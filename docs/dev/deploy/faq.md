@@ -62,7 +62,7 @@ JWT 使用 HMAC-SHA 签名，JJWT 要求密钥至少 256 位。`lemon.jwt.secret
 io.jsonwebtoken.security.WeakKeyException: The specified key byte array is ... bits which is not secure enough for any JWT HMAC-SHA algorithm.
 ```
 
-用 `openssl rand -base64 48` 生成一个 64 字符的随机字符串即可。注意中文字符在 UTF-8 中占 3 字节，不建议使用。prod 环境没有设置 `JWT_SECRET` 时同样无法启动。
+用 `openssl rand -base64 48` 生成一个 64 字符的随机字符串即可。注意中文字符在 UTF-8 中占 3 字节，不建议使用。本版未指定时由后端自动生成，若无法读取请检查密钥目录权限和原部署备份。
 
 ### 修改 JWT_SECRET 后所有人都掉线了
 

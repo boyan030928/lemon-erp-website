@@ -12,7 +12,7 @@ order: 4
 | --- | --- |
 | `application.yml` | 公共配置：端口、context-path、上传大小、Flowable、MyBatis-Plus、全部 `lemon.*` 默认值；默认激活 `dev` |
 | `application-dev.yml` | 开发环境：本机 MySQL、本机 Redis，全部带默认值，可用环境变量覆盖 |
-| `application-prod.yml` | 生产环境：数据库、Redis、JWT 密钥、上传目录全部取环境变量，**没有默认值** |
+| `application-prod.yml` | 生产环境：数据库、Redis、上传目录全部取环境变量，**没有默认值** |
 
 切换环境：
 
@@ -37,9 +37,10 @@ SPRING_PROFILES_ACTIVE=prod java -jar lemon-erp.jar
 | `REDIS_PORT` | `spring.data.redis.port` | `6379` | 必填 |
 | `REDIS_PASSWORD` | `spring.data.redis.password` | 空 | 必填（没有密码时设为空字符串） |
 | `REDIS_DATABASE` | `spring.data.redis.database` | `0` | 默认 `0` |
-| `JWT_SECRET` | `lemon.jwt.secret` | 内置开发密钥 | 必填，至少 32 字节 |
+| `JWT_SECRET` | `lemon.jwt.secret` | 独立生成 | 可通过环境变量显式提供，保留已有值 |
+| `LEMON_KEYS_DIR` | `lemon.keys-dir` | `./.lemon-keys` | 后端专用持久化目录，独立备份 |
 | `LEMON_SECRET_KEY` | `lemon.secret-key` | 空 | 可选，加密保存平台配置中的密钥（目前为「存储配置」中对象存储的 SecretKey），为空时使用 `JWT_SECRET`；不影响 AI 设置的 API Key |
-| `LEMON_AI_SECRET_KEY` | `lemon.ai.secret-key` | 空 | 可选，加密保存 AI 设置中 API Key 的密钥，为空时使用 `JWT_SECRET` |
+| `LEMON_AI_SECRET_KEY` | `lemon.ai.secret-key` | 独立生成 | 可显式提供，请与登录签名密钥分开保管 |
 | `UPLOAD_PATH` | `lemon.upload.path` | `./uploads`（来自 application.yml） | 必填 |
 | `LEMON_TENANT_ENABLED` | `lemon.tenant.enabled` | `false` | 默认 `false` |
 | `LEMON_DEMO_ENABLED` | `lemon.demo.enabled` | `false` | 默认 `false`，搭建对外演示环境时设为 `true` |
@@ -86,7 +87,7 @@ SPRING_PROFILES_ACTIVE=prod java -jar lemon-erp.jar
 
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
-| `lemon.jwt.secret` | dev 为内置开发密钥；prod 取 `JWT_SECRET` | JWT 的 HMAC 签名密钥，按 UTF-8 字节计算至少 32 字节（256 位），否则启动失败。修改后所有已签发的 token 失效 |
+| `lemon.jwt.secret` | 未显式指定时自动生成并持久化 | JWT 的 HMAC 签名密钥，按 UTF-8 字节计算至少 32 字节（256 位），否则启动失败。修改后所有已签发的 token 失效 |
 | `lemon.jwt.expire-hours` | `12` | 系统参数「登录有效期（小时）」的默认值（1~720）。在「参数设置」中修改过后以页面为准 |
 
 `lemon.secret-key`（环境变量 `LEMON_SECRET_KEY`，默认空）：加密保存平台配置中的密钥（目前为「系统管理 → 存储配置」中对象存储的 SecretKey，`framework/crypto/SecretCipher`，AES-256-GCM），为空时使用 `lemon.jwt.secret`。更换后（或没有设置它而更换了 `JWT_SECRET` 后）已保存的 SecretKey 无法解密，需要在存储配置中重新填写。需要单独轮换登录密钥时，先设置固定的 `LEMON_SECRET_KEY`。AI 设置的 API Key 使用单独的 `lemon.ai.secret-key`，见下文 [lemon.ai](#lemon-ai)。
@@ -139,11 +140,11 @@ SPRING_PROFILES_ACTIVE=prod java -jar lemon-erp.jar
 
 ### lemon.ai：智能（AI） {#lemon-ai}
 
-对应 `modules/ai/AiProperties`，`application.yml` 中没有配置，全部使用代码中的默认值，按需添加或用环境变量覆盖（如 `LEMON_AI_READTIMEOUT=180s`、`LEMON_AI_ALLOWPRIVATENETWORK=true`）。这里只有平台级的超时、并发和批量参数；**大模型服务商、接口地址、API Key、模型、功能开关、每月 token 上限都在「智能 → AI 设置」中按租户配置**，配置文件和环境变量中没有对应项，见 [智能（AI）](../architecture/ai#config)。
+服务端参数由 `AiProperties` 和应用配置读取。各企业在「AI 助手」分别维护模型配置和功能开关。详见 [模型协议与工具](../edition/assistant)、[部署密钥](../edition/config)。
 
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
-| `lemon.ai.secret-key` | 空（环境变量 `LEMON_AI_SECRET_KEY`） | 加密保存「AI 设置」中 API Key 的密钥（AES-256-GCM），为空时使用 `lemon.jwt.secret`。更换后已保存的 API Key 无法解密，需要在页面重新填写 |
+| `lemon.ai.secret-key` | 未提供时独立生成 | 保护 AI 配置。升级及迁移时恢复原密钥。 |
 | `lemon.ai.connect-timeout` | `10s` | 连接模型接口的超时 |
 | `lemon.ai.read-timeout` | `120s` | 等待模型响应的超时：非流式为整个回答，流式为收到响应头之前 |
 | `lemon.ai.max-retries` | `2` | 429（额度不足除外）、5xx、连接失败时的最多重试次数；流式请求只在收到数据前重试 |

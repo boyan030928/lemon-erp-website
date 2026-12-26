@@ -13,7 +13,7 @@ order: 2
 ![发起申请](/images/manual/workflow/start.jpg)
 
 ::: tip 微信小程序
-也可以在[微信小程序](../miniapp/approval#发起申请)中发起申请：工作台「办公 → 发起申请」，表单字段与这里相同。
+也可以在[微信小程序](../miniapp/approval#发起申请)中发起申请：底栏「审批 → 发起申请」，表单字段与这里相同。
 :::
 
 ## 页面说明

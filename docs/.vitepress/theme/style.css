@@ -227,3 +227,20 @@
   fill: var(--vp-c-bg-soft) !important;
   color: var(--vp-c-text-2) !important;
 }
+.vp-doc img[role=button], .shot-hero img, .module .pic img {cursor:zoom-in}
+.vp-doc img[role=button]:focus-visible {outline:3px solid var(--vp-c-brand-1);outline-offset:3px}
+.vp-doc img[src*="/images/edition/m"]:not([src$="mobile.jpg"]):not([src$="mytasks.jpg"]):not([src$="mcp.jpg"]),.vp-doc img[src*="/images/manual/miniapp/"] {width:min(100%,325px);margin:18px auto}
+.vp-doc .phone-pair {display:grid;grid-template-columns: repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.vp-doc .phone-pair p {margin:0}
+.vp-doc .phone-pair p img {margin:8px auto 16px!important}
+@media(max-width:520px){.vp-doc .phone-pair {grid-template-columns: minmax(0,1fr)}}
+html:has(.screenshot-viewer[open]) {overflow:hidden}
+.screenshot-viewer {position:fixed;inset:0;margin:auto;padding:0;width:100vw;max-width:none;height:100dvh;max-height:none;background:transparent;color:white;border:0}
+.screenshot-viewer::backdrop {background:rgba(12,16,23,.91)}
+.screenshot-viewer header {display:flex;gap:16px;align-items:center;padding:0 20px;height:58px;color:white;font-size:14px}
+.screenshot-viewer header span {flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.screenshot-viewer header button {flex-shrink:0;color:white;padding:6px;cursor:pointer}
+.screenshot-viewer header button:last-child {font:30px/1 sans-serif}
+.screenshot-viewer>div {height:calc(100% - 58px);overflow:auto;display:flex;padding:0 12px 12px}
+.screenshot-viewer img {display:block;max-height:100%;max-width:100%;height:auto;object-fit:contain;margin:auto;cursor:zoom-in;flex:none}
+.screenshot-viewer .original img {max-width:none;max-height:none;cursor:zoom-out}

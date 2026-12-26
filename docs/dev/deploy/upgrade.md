@@ -4,6 +4,10 @@ order: 6
 
 # 升级与数据备份
 
+::: warning 定制版升级必读
+下方历史表只列出通用版本的升级示例。升级前另查 [定制版数据库升级](../edition/upgrade)，包括旧项目动态的不可逆清理、日报权限、班次、AI 工具与任务结果。请将整个密钥目录和业务附件纳入备份并验证恢复。
+:::
+
 ## 需要备份的数据
 
 | 数据 | 位置 | 说明 |
@@ -82,39 +86,7 @@ redis-cli -a 密码 del settings:all
 3. 备份数据库和文件目录；
 4. 选择业务低峰期，提前通知用户（升级期间服务短暂不可用，用户需要重新登录的情况见下文）。
 
-### 拣货出库运费升级
-
-::: warning 仅适用于开发版
-[问题 #199](https://github.com/MakeSomeFakeNews/lemon-erp/issues/199) 的修复在 ERP 的 `dev` 分支，**v1.3.1 无需执行这次升级**。新安装直接使用对应数据库的最新初始化脚本。
-:::
-
-已有测试库更新到此版本时，先备份并暂停业务写入。选用与数据库匹配的脚本，执行成功后同步更新后端和前端。
-
-| 数据库 | 增量脚本 |
-| --- | --- |
-| MySQL | [`sql/upgrade/20261223_delivery_freight.sql`](https://github.com/MakeSomeFakeNews/lemon-erp/blob/b94c45793f2d744135655b522c0c57b42a665d8f/sql/upgrade/20261223_delivery_freight.sql) |
-| PostgreSQL | [`sql/upgrade/postgresql/20261223_delivery_freight.sql`](https://github.com/MakeSomeFakeNews/lemon-erp/blob/b94c45793f2d744135655b522c0c57b42a665d8f/sql/upgrade/postgresql/20261223_delivery_freight.sql)，见[执行命令](./postgresql#已有-postgresql-库升级) |
-
-脚本新增销售订单默认运费结算方式，以及发运单的结算方式、付款账户和费用支出单关联。可重复执行，**不会自动冲销历史应付单**。请按原出库单、发运单和付款记录核对受影响的单据，避免重复付款。
-
-### 项目税率和库存属性升级
-
-::: info 仅限开发版
-适用于 ERP 的 `dev` 分支。v1.3.1 用户继续使用正式版时无需执行。新建空库使用对应数据库的最新初始化脚本即可。
-:::
-
-旧版数据库升级时，先备份并暂停写入。按当前数据库类型选择下表中的一列，执行尚未应用的脚本后，更新后端、Web 和小程序。若还没有应用[拣货出库运费升级](#拣货出库运费升级)，请先完成该步骤。
-
-| 变更 | MySQL | PostgreSQL |
-| --- | --- | --- |
-| [项目税率](../../manual/pm/project#项目税率从哪里来) | [20261224_project_tax.sql](https://github.com/MakeSomeFakeNews/lemon-erp/blob/dev/sql/upgrade/20261224_project_tax.sql) | [20261224_project_tax.sql](https://github.com/MakeSomeFakeNews/lemon-erp/blob/dev/sql/upgrade/postgresql/20261224_project_tax.sql) |
-| [库存属性](../../manual/wms/material#库存属性) | [20261224_material_stock.sql](https://github.com/MakeSomeFakeNews/lemon-erp/blob/dev/sql/upgrade/20261224_material_stock.sql) | [20261224_material_stock.sql](https://github.com/MakeSomeFakeNews/lemon-erp/blob/dev/sql/upgrade/postgresql/20261224_material_stock.sql) |
-
-两组脚本均可重复执行。项目税率脚本只移除固定的 6% 数据库默认值。库存属性脚本将现有物料保留为库存型，产品类型为「服务」的也不会自动转换。升级后建议在测试环境核对原项目税率、物料库存属性、混合销售出库和制证预览。制证预览与群晖健康检查不涉及表结构变更。
-
 ### 数据库变更
-
-以下脚本列表和 MySQL 命令仅适用于 MySQL。PostgreSQL 使用[独立的升级目录](./postgresql#已有-postgresql-库升级)。
 
 `sql/init.sql` 是全量的建表与初始数据脚本，**不能在已有数据的库上执行**（会删除全部表）。已有数据库的升级使用仓库 [`sql/upgrade`](https://github.com/MakeSomeFakeNews/lemon-erp/tree/main/sql/upgrade) 目录中的增量脚本（每个 [Release](https://github.com/MakeSomeFakeNews/lemon-erp/releases) 的附件和 Docker 部署包中也有）：
 

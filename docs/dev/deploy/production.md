@@ -24,8 +24,6 @@ spring:
       database: ${REDIS_DATABASE:0}
 
 lemon:
-  jwt:
-    secret: ${JWT_SECRET}
   upload:
     path: ${UPLOAD_PATH}
 
@@ -44,7 +42,9 @@ logging:
 | `REDIS_HOST` / `REDIS_PORT` | 是 | `127.0.0.1` / `6379` | |
 | `REDIS_PASSWORD` | 是 | `***` | Redis 没有密码时也要设置为空字符串 |
 | `REDIS_DATABASE` | 否 | `0` | 与其他系统共用 Redis 时指定单独的库 |
-| `JWT_SECRET` | 是 | 64 位随机字符串 | 至少 32 字节，见下文 |
+| `LEMON_KEYS_DIR` | 建议 | `/data/.lemon-keys` | 新部署默认自动生成独立密钥，目录需持久化 |
+| `LEMON_AI_SECRET_KEY` | 否 | 独立密钥 | 已有部署需要恢复原值 |
+| `JWT_SECRET` | 否 | 64 位随机字符串 | 至少 32 字节，见下文 |
 | `LEMON_SECRET_KEY` | 否 | 64 位随机字符串 | 加密保存「存储配置」中对象存储 SecretKey 的密钥，为空时使用 `JWT_SECRET`，见下文「文件存储」 |
 | `UPLOAD_PATH` | 是 | `/data/lemon-erp/uploads` | 头像、商品图片等公开文件目录（使用本地磁盘时），需要持久化并备份 |
 | `LEMON_UPLOAD_ATTACHMENTPATH` | 建议 | `/data/lemon-erp/attachments` | 业务附件目录（使用本地磁盘时），默认是工作目录下的 `./attachments` |
@@ -58,6 +58,8 @@ logging:
 | `TZ` | 建议 | `Asia/Shanghai` | 进程时区，影响 `LocalDate.now()`、定时任务的执行时间 |
 
 ### JWT_SECRET
+
+未显式配置时，后端自动生成独立的登录和 AI 密钥。示例中的手工配置仅在企业自行管理密钥时使用。请先阅读 [密钥与文件迁移](../edition/config#密钥与文件迁移)。
 
 JWT 使用 HMAC 签名，密钥按 UTF-8 编码后**至少 32 字节**（256 位），否则启动时报 `WeakKeyException`。生成随机密钥：
 
@@ -212,7 +214,7 @@ fc-list :lang=zh
 | `lemon.upload.*` | 只在使用本地磁盘时用于保存新文件。改用对象存储后，切换前的旧文件仍从本地目录读取，在迁移完成之前这两个目录仍要保留、持久化并备份 |
 | 桶与权限 | 先在服务商控制台创建桶和访问密钥（只授予该桶的读写权限即可）。附件保存在 `[前缀/]private/`，始终经后端按单据权限下载，保持私有；公开图片保存在 `[前缀/]public/`：填写了公开访问域名（CDN）时把 `前缀/public/` 设为公共读或配置 CDN 回源，不填写时图片经后端 `/api/storage/**` 转发，桶可以完全私有 |
 | 服务器出口 | 后端要能访问对象存储的服务地址（如 `oss-cn-hangzhou.aliyuncs.com`）；后端与对象存储在同一地域时可以使用服务商的内网地址，节省流量费用。浏览器只在填写了公开访问域名时直接访问对象存储 |
-| 加密密钥 | 对象存储的 SecretKey 在数据库中加密保存，密钥为 `LEMON_SECRET_KEY`，没有设置时使用 `JWT_SECRET`。更换其中正在使用的那个后，已保存的 SecretKey 无法解密，上传、下载文件时会提示，需要在存储配置中重新填写 SecretKey；需要单独轮换登录密钥时，先设置固定的 `LEMON_SECRET_KEY`。AI 设置的 API Key 使用单独的 `LEMON_AI_SECRET_KEY`（为空时同样使用 `JWT_SECRET`），设置或更换 `LEMON_SECRET_KEY` 不影响 AI Key |
+| 加密密钥 | 对象存储的 SecretKey 在数据库中加密保存，密钥为 `LEMON_SECRET_KEY`，没有设置时使用 `JWT_SECRET`。更换其中正在使用的那个后，已保存的 SecretKey 无法解密，上传、下载文件时会提示，需要在存储配置中重新填写 SecretKey；需要单独轮换登录密钥时，先设置固定的 `LEMON_SECRET_KEY`。AI 设置的 API Key 使用单独的 `LEMON_AI_SECRET_KEY`（缺省时独立生成），设置或更换 `LEMON_SECRET_KEY` 不影响 AI Key |
 | 多实例 | 使用对象存储时各实例不需要共享磁盘（切换前留在本地磁盘的旧文件除外） |
 | 备份 | 对象存储中的文件按服务商的方式备份（版本控制、跨区域复制等）；数据库中的附件记录与对象需在同一时间点备份 |
 | 微信小程序 | 填写了公开访问域名时，把该域名加入小程序的 downloadFile 合法域名，见下文「微信小程序」 |
@@ -282,25 +284,9 @@ WHERE image_url LIKE '/api/files/%';
 
 AppSecret 只通过环境变量提供，不要写入配置文件或提交到代码仓库；在公众平台重置 AppSecret 后要同步更新环境变量并重启后端。小程序的编译、上传、审核见 [微信小程序开发 → 发布](../guide/miniapp#发布)。
 
-## 智能（AI） {#ai}
+## AI 助手 {#ai}
 
-「智能」模块（AI 问数、智能录入、数据整理、智能报告）调用外部的大模型服务。大模型的服务商、接口地址、API Key、模型在「智能 → AI 设置」中按租户配置，部署上需要满足：
-
-| 项目 | 要求 |
-| --- | --- |
-| 服务器出口 | 后端要能以 HTTPS 访问所选服务商的接口：DeepSeek `api.deepseek.com`、通义千问 `dashscope.aliyuncs.com`、智谱 `open.bigmodel.cn`、Kimi `api.moonshot.cn`、豆包 `ark.cn-beijing.volces.com`（默认地址见 `AiProvider`，页面中填写了接口地址时以填写的为准）。处在防火墙之后时放行这些域名的 443 端口。浏览器不直接访问模型服务 |
-| 代理 | 模型客户端使用 JDK `HttpClient` 和 JVM 默认的代理设置，**不读取 `HTTPS_PROXY` 等环境变量**。需要经代理访问外网时在 JVM 参数中设置 `-Dhttps.proxyHost=代理地址 -Dhttps.proxyPort=端口`，不走代理的地址用 `-Dhttp.nonProxyHosts`（多个地址之间用竖线分隔，支持 `*` 通配，如 `localhost`、`127.*`）；也可以用 `-Djava.net.useSystemProxies=true` 使用操作系统的代理设置。需要账号密码的代理，JDK 默认禁止 HTTPS 隧道使用 Basic 认证（`jdk.http.auth.tunneling.disabledSchemes`），建议使用不需要认证的出口代理 |
-| 私有化部署的模型 | 服务商选「其他」并填写接口地址（OpenAI 兼容，不含 `/chat/completions`）。SaaS 模式下普通租户的接口地址不能指向本机、内网地址，只有平台租户可以；确实需要让普通租户接入内网模型时设置 `lemon.ai.allow-private-network=true` |
-| 超时 | 后端连接超时 10 秒、等待响应 120 秒、流式回答 60 秒无数据视为超时、一次流式回答最长 5 分钟（`lemon.ai.*`，见 [配置说明](../start/config#lemon-ai)）。前端等待智能录入 300 秒、测试连接和导入字段对应 150 秒，Nginx 的读超时要与之匹配，见下文 |
-| Nginx | AI 问数是 SSE 流式输出，经 Nginx 转发时**必须关闭响应缓冲**，否则回答会攒到最后一次性显示；`/api/ai/` 的 `proxy_read_timeout` 建议 300 秒，见 [Nginx 配置](./nginx#ai-sse) |
-| 时区 | 月度用量按服务器时区的自然月统计；周报、月报按定时任务的时间生成 |
-| 多实例 | 见上文「多实例部署」 |
-
-数据与费用：
-
-- 开启 AI 功能后，提问相关的查询结果、上传的单据、主数据记录、报告的指标快照会发送给所配置的模型服务商，上线前确认符合企业的数据合规要求；只授权需要的角色，并在「AI 设置」中设置每月 token 上限；
-- API Key 加密保存在数据库 `ai_config` 表中（接口只写不读、操作日志隐藏），加密密钥为 `LEMON_AI_SECRET_KEY`，没有设置时使用 `JWT_SECRET`。更换其中正在使用的那个后，已保存的 Key 无法解密，需要在「AI 设置」中重新填写；需要单独轮换登录密钥时，先设置固定的 `LEMON_AI_SECRET_KEY`；
-- 问数的会话记录（含发送给模型的查询结果）保存在 `ai_message`，报告的快照保存在 `ai_report`，数据量随使用增长，纳入数据库备份与容量规划。
+部署时设置独立的密钥持久化目录，迁移时同时恢复密钥和数据库。模型、协议与授权见 [AI 服务与工具](../edition/assistant)。代理为 /api/ai/ 关闭缓冲并核对超时，参见 [发布和故障定位](../edition/release)。个人任务和系统报告分别核查调度及身份。外部模型、搜索和工具需要分别确认允许发送的数据范围。
 
 ## 安全建议
 

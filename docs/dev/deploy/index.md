@@ -37,7 +37,7 @@
 | 检查项 | 说明 |
 | --- | --- |
 | 使用 prod 配置 | `--spring.profiles.active=prod` 或 `SPRING_PROFILES_ACTIVE=prod` |
-| `JWT_SECRET` | 随机生成，至少 32 字节，妥善保管 |
+| `JWT_SECRET` | 缺省时后端单独生成，持久化并备份密钥目录 |
 | 数据库连接串 | 带 `nullCatalogMeansCurrent=true`、`serverTimezone=Asia/Shanghai`，账号有建表权限 |
 | Redis | 设置密码；与其他系统共用时使用单独的库 |
 | 文件目录 | `UPLOAD_PATH` 和附件目录使用绝对路径，持久化并纳入备份；使用对象存储时确认测试连通、设置好桶的权限，并设置固定的 `LEMON_SECRET_KEY`（可选） |
@@ -59,6 +59,5 @@
 | [生产环境配置](./production) | prod 配置、环境变量、启动脚本、systemd 服务、JVM 参数 |
 | [Nginx 配置](./nginx) | 静态文件、反向代理、HTTPS、上传大小、真实 IP |
 | [Docker 部署](./docker) | 仓库自带的 Dockerfile、docker-compose 一键部署与镜像构建脚本 |
-| [PostgreSQL 17（开发版）](./postgresql) | 空库初始化、Docker Compose、存量 PostgreSQL 库升级及双库验证 |
 | [升级与数据备份](./upgrade) | 版本升级步骤、数据库与文件备份建议 |
 | [常见问题](./faq) | Flowable 表、`nullCatalogMeansCurrent`、`JWT_SECRET` 长度、`X-Forwarded-For`、ip2region 更新等 |

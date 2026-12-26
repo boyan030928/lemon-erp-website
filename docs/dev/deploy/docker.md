@@ -4,8 +4,6 @@ order: 4
 
 # Docker 部署
 
-本文使用 MySQL。使用 ERP 的 `dev` 分支新建 PostgreSQL 17 环境时，请先按[PostgreSQL 部署说明](./postgresql#docker-compose)生成脚本，再启动容器。
-
 柠檬ERP 仓库的 `docker/` 目录提供了完整的 Docker 部署文件：后端镜像、前端镜像（Nginx）、一键启动 MySQL + Redis + 后端 + 前端的 `docker-compose.yml`，以及构建、推送镜像的脚本。
 
 ```
@@ -29,12 +27,16 @@ lemon-erp
 | 内存 | 建议 4 GB 及以上（MySQL + 后端默认最大堆 1 GB） |
 | 网络 | 首次构建需要下载基础镜像、Gradle 依赖和 npm 依赖 |
 
+::: tip 企业定制版
+需要本版功能时，从已获授权的企业源码构建。上游预构建镜像只含通用功能。后端文件卷中的 `/data/.lemon-keys` 需随附件、数据库一起备份。参见 [新版部署操作](../edition/release)。
+:::
+
 ## 一键部署
 
 ```bash
 git clone https://github.com/MakeSomeFakeNews/lemon-erp.git
 cd lemon-erp/docker
-cp .env.example .env        # 修改其中的密码和 JWT_SECRET
+cp .env.example .env        # 设置密码，升级保留原密钥
 docker compose up -d --build
 ```
 
@@ -65,7 +67,7 @@ docker compose logs -f backend      # 查看后端日志
 
 ```bash
 unzip lemon-erp-docker-1.3.1.zip && cd lemon-erp-docker-1.3.1/docker
-cp .env.example .env        # 修改其中的密码和 JWT_SECRET
+cp .env.example .env        # 设置密码，升级保留原密钥
 docker compose up -d
 ```
 
@@ -73,37 +75,6 @@ Release 中还有后端 jar（`lemon-erp-<版本>.jar`）、前端静态文件�
 
 ::: tip 持续集成
 仓库的 `.github/workflows/ci.yml` 在推送到 main 和提交 Pull Request 时检查后端编译、前端与小程序构建、多语言与枚举一致性（Pull Request 还会构建 Docker 镜像）；`release.yml` 在发布 Release 时构建并推送镜像、上传发布文件。Fork 后发布 Release，镜像会推送到你自己账号下的 GitHub Packages。
-:::
-
-## 群晖 NAS 首次启动
-
-机械硬盘首次导入 MySQL 脚本和创建 Flowable 工作流表可能耗时较长。建议使用[预构建镜像](#使用预构建镜像)，在发布包的 `docker` 目录准备好 `.env` 后分步启动。以下步骤适用于 MySQL。
-
-```bash
-docker compose config --quiet
-docker compose up -d mysql redis
-docker compose ps
-docker compose logs --tail=80 mysql
-```
-
-看到 MySQL 正式实例监听 3306 端口后，可用应用账号确认能读到业务表。下面命令直接使用容器内的配置，不需要把密码粘贴到终端。
-
-```bash
-docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --protocol=TCP -h 127.0.0.1 -u "$MYSQL_USER" -D "$MYSQL_DATABASE" -Nse "SELECT 1 FROM sys_user LIMIT 1"'
-```
-
-返回 `1` 后启动剩余服务并查看后端日志。
-
-```bash
-docker compose up -d
-docker compose logs --tail=100 backend
-docker compose ps
-```
-
-初次启动时，若控制台报依赖服务尚未健康，先查看数据库和后端日志，确认初始化是否仍在进行。待服务健康后再次执行 `docker compose up -d`。**请保留数据卷，避免执行 `docker compose down -v`。** 若出现乱码，请先区分终端日志、页面文字和库内数据，核对所用发布包版本及初始化日志。
-
-::: info 开发版调整
-ERP 的 `dev` 分支已调整 [#198](https://github.com/MakeSomeFakeNews/lemon-erp/issues/198) 涉及的健康检查。Compose 使用 TCP 和应用账号读取 `sys_user`，避免把仅提供本地 socket 的临时实例当成正式实例。MySQL 和后端首次启动分别预留 35 分钟、25 分钟，检查通过即可继续。实际耗时取决于设备和磁盘。v1.3.1 发布包仍使用原配置。
 :::
 
 ## 配置（.env）
@@ -116,8 +87,8 @@ ERP 的 `dev` 分支已调整 [#198](https://github.com/MakeSomeFakeNews/lemon-e
 | `MYSQL_ROOT_PASSWORD` | 必填 | MySQL root 密码 |
 | `DB_PASSWORD` | 必填 | 应用连接数据库的账号 `lemon` 的密码（该账号拥有 `lemon_erp` 库的全部权限） |
 | `REDIS_PASSWORD` | 必填 | Redis 密码 |
-| `JWT_SECRET` | 必填 | 登录令牌签名密钥，至少 32 字节，用 `openssl rand -base64 48` 生成 |
-| `LEMON_AI_SECRET_KEY` | 空 | 加密保存「AI 设置」中 API Key 的密钥，为空时使用 `JWT_SECRET`；更换后需要在 AI 设置中重新填写 API Key |
+| `JWT_SECRET` | 可选 | 缺省时自动保存到独立的密钥目录，升级需保留原值。 |
+| `LEMON_AI_SECRET_KEY` | 可选 | 缺省时单独生成，与登录密钥分开。 |
 | `LEMON_SECRET_KEY` | 空 | 加密保存「存储配置」中对象存储 SecretKey 的密钥，为空时使用 `JWT_SECRET`；更换后需要在存储配置中重新填写 SecretKey。与 `LEMON_AI_SECRET_KEY` 互不影响，见 [生产环境部署 · 文件存储](./production#文件存储) |
 | `LEMON_TENANT_ENABLED` | `false` | 开启 SaaS 多租户，开启后登录需要填写租户「柠檬科技」，见 [SaaS 多租户](../architecture/tenant) |
 | `LEMON_DEMO_ENABLED` | `false` | 开启演示模式（只能查看），见 [搭建演示环境](./demo) |
@@ -144,7 +115,7 @@ ERP 的 `dev` 分支已调整 [#198](https://github.com/MakeSomeFakeNews/lemon-e
 - 构建阶段使用 `eclipse-temurin:17-jdk` 和项目自带的 Gradle Wrapper 执行 `:lemon-admin:bootJar`，Gradle 依赖缓存在 BuildKit 缓存中，再次构建不会重新下载；
 - 运行阶段使用 `eclipse-temurin:17-jre`，安装了 `fonts-noto-cjk` 中文字体——单据打印由 JasperReports 生成 PDF，排版时需要中文字体测量文字宽度，见 [生产环境配置](./production#中文字体)；
 - 默认 `SPRING_PROFILES_ACTIVE=prod`、`TZ=Asia/Shanghai`，上传文件（头像、商品图片）和业务附件保存在 `/data/uploads`、`/data/attachments`（`docker-compose.yml` 中挂载为 `lemon-files` 卷）；在「系统管理 → [存储配置](/manual/system/storage)」中改用对象存储后，新文件保存到对象存储，切换前的旧文件仍在该卷中，迁移完成之前不要删除；
-- 后端镜像的健康检查访问 `GET /api/auth/config`，默认启动宽限期为 2 分钟。开发版 Compose 会覆盖该设置，见[群晖 NAS 首次启动](#群晖-nas-首次启动)。
+- 健康检查访问 `GET /api/auth/config`，启动后 2 分钟内不计失败次数。
 
 ### 前端镜像
 

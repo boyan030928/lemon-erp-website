@@ -1,35 +1,11 @@
-# 柠檬ERP 官网
+# 柠檬 ERP 企业版图文文档
 
-柠檬ERP 的官方网站，包含产品介绍、用户手册和开发文档，基于 [VitePress](https://vitepress.dev) 构建。
+[用户手册](https://boyan030928.github.io/lemon-erp-website/manual/guide/) · [开发文档](https://boyan030928.github.io/lemon-erp-website/dev/start/)
 
-- 在线访问：https://makesomefakenews.github.io/lemon-erp-website/
-- 在线演示：https://erp.dqq.me（租户「柠檬科技」，账号 admin / admin123）
-- 柠檬ERP 源码：https://github.com/MakeSomeFakeNews/lemon-erp
+基于 [MakeSomeFakeNews/lemon-erp-website](https://github.com/MakeSomeFakeNews/lemon-erp-website) 的 1.3.1 版文档及 VitePress 主题调整，沿用 Apache-2.0 许可。原始图片和通用功能说明归原作者。2026 年 12 月 26 日修订工作站、工作日报、私信、AI 助手、手机端操作、技术说明及截图查看功能。演示截图使用虚构数据，手机端新版配图取自共用 H5 页面。
 
-## 本地预览
+## 本地预览与发布
 
-```bash
-npm install
-npm run dev       # http://localhost:5173/lemon-erp-website/
-npm run build     # 输出到 docs/.vitepress/dist
-```
+使用 Node.js 22，依次执行 `npm ci` 与 `npm run dev`。本地站点使用 `/lemon-erp-website/` 基路径。运行 `npm run build` 生成静态站点。推送到 main 后由 GitHub Actions 构建并发布到 GitHub Pages。
 
-## 目录
-
-```
-docs
-├── index.md              首页
-├── manual/<章节>/*.md     用户手册（按业务模块分章节）
-├── dev/<章节>/*.md        开发文档
-└── public/images         截图
-```
-
-架构图由 `scripts/diagrams` 中的脚本生成（Ant Design 图标 + 本机 Chrome 渲染），修改后运行 `npm run diagrams` 重新生成 `docs/public/images/arch/*.png`。
-
-侧边栏按目录自动生成：章节目录下的 `index.md` 为章节概览，其他页面按 frontmatter 中的 `order` 排序。
-
-推送到 `main` 分支后，GitHub Actions 自动构建并发布到 GitHub Pages。
-
-## 许可证
-
-文档内容基于 [Apache-2.0](https://github.com/MakeSomeFakeNews/lemon-erp/blob/main/LICENSE) 协议发布。
+页面放入 docs/manual 或 docs/dev 对应目录，侧栏按 order 字段排序。定制版图片在 docs/public/images/edition。仅提交公开文档与示例素材。

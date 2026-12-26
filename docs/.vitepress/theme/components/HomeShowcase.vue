@@ -2,14 +2,8 @@
 import { ref, computed } from 'vue'
 import { withBase } from 'vitepress'
 
-const STATS = [
-  { value: '14', label: '大业务模块' },
-  { value: '171', label: '功能页面' },
-  { value: '20+', label: '可接入审批的业务单据' },
-  { value: '100%', label: '开源，无功能限制' }
-]
-
 const MODULES = [
+  { key: 'collab', name: '工作站', image: 'team', link: '/manual/guide/home', title: '在工作站处理每天的事', points: ['编辑工作区布局，集中查看待办和审批', '按部门查看日报进度，回复员工反馈', '通过私信发送图片和文件，随时查找聊天记录'] },
   {
     key: 'scm', name: '供应链', image: 'scm-purchase-detail', link: '/manual/scm/',
     title: '采购、销售与往来单位全流程',
@@ -56,9 +50,9 @@ const MODULES = [
     points: ['经营驾驶舱一屏掌握销售、利润、库存、生产', '多维分析透视、筛选、下钻，保存为自定义报表', '自定义仪表盘并共享给团队', '销售预测、ABC 分析、呆滞物料与预警规则']
   },
   {
-    key: 'ai', name: 'AI', image: 'ai-settings', link: '/manual/ai/',
-    title: '接入国产大模型的智能助手',
-    points: ['AI 问数：用自然语言提问，在提问人的权限和数据权限范围内查询业务数据并回答', '智能录入：上传报价单、发票等图片或文件，识别后预填采购订单、销售订单、报销单等', '数据整理：检查物料、客户、供应商资料的重复和不规范，给出修改建议', '智能报告：按周 / 月生成经营分析报告；支持 DeepSeek、通义千问、智谱 GLM、Kimi 等']
+    key: 'ai', name: 'AI', image: 'answer', link: '/manual/ai/',
+    title: '小柠与 AI 助手',
+    points: ['AI 对话：用自然语言提问，在提问人的权限和数据权限范围内查询业务数据并回答', '智能录入：上传报价单、发票等图片或文件，识别后预填采购订单、销售订单、报销单等', '数据整理：检查物料、客户、供应商资料的重复和不规范，给出修改建议', '智能报告：按日、周、月汇总工作日报与经营数据；支持 DeepSeek、通义千问、智谱 GLM、Kimi 等']
   },
   {
     key: 'screen', name: '数据大屏', image: 'screen-factory', link: '/manual/bi/screen',
@@ -71,47 +65,17 @@ const MODULES = [
     points: ['审批人、抄送、条件分支、并行分支，拖拽式设计', '依次审批、会签、或签，多种审批人类型', '同意、拒绝、转交、撤回，审批记录与进度图', '采购、销售、请假、报销等业务单据一键接入，待办推送到钉钉、企业微信、飞书']
   },
   {
-    key: 'mobile', name: '移动端', image: 'miniapp', link: '/manual/miniapp/',
+    key: 'mobile', name: '移动端', image: 'mobile', link: '/manual/miniapp/',
     title: '微信小程序与手机 / PDA 移动作业',
     points: ['微信小程序：审批、消息、员工自助、销售外勤、仓库扫码与生产报工', '审批提醒通过微信订阅消息推送，随时随地处理', '手机浏览器 / PDA：扫码收货、上架、拣货、盘点，适配工业扫码枪', '与电脑端共用权限和数据，实时同步']
   }
 ]
 
-const COMPARE = [
-  ['费用', '按用户数、模块或年费收费，实施费另计', '开源版免费，常用的高级功能需要购买商业版', '完全免费，没有付费版本'],
-  ['功能范围', '按购买的模块开通', '开源版多为进销存等基础功能，生产、财务等常在商业版中', '全部 14 大模块开源，含生产、质量、财务、BI、AI'],
-  ['源码', '不提供', '只开放部分源码', '全部源码开放，可以审计、修改'],
-  ['数据归属', 'SaaS 版数据在厂商服务器', '自己部署', '私有化部署，数据在自己的服务器上'],
-  ['用户数、单据量', '按授权限制', '部分有限制', '没有授权码，系统本身不限制'],
-  ['二次开发', '依赖厂商或认证伙伴', '可以，但闭源部分改不了', '完全自主，有完整的开发文档和示例']
-]
-
-const ADVANTAGES = [
-  ['省钱', '软件本身零费用，没有按用户、按模块、按年收费，企业只需要一台服务器；软件服务商用它交付项目，不用再付授权费'],
-  ['一套系统管全业务', '采购、销售、仓储、生产、质量、财务、人力、客户、项目、BI 都在一个系统里，不用买多套软件再做接口集成，数据天然一致'],
-  ['业财一体，账实相符', '出入库自动更新库存、生成应收应付，业务单据一键生成凭证；生产领料、完工入库自动进入成本核算，月末结账一键完成'],
-  ['贴合国内企业', '小企业会计准则三大报表，数电票导入勾稽，个税累计预扣与专项附加扣除、社保公积金，钉钉 / 企业微信 / 飞书、微信小程序，国产大模型'],
-  ['数据自主可控', '私有化部署在自己的服务器或内网，源码完全开放可审计，不依赖任何厂商的云服务；附件和图片可存本地磁盘，也可改存阿里云 OSS、腾讯云 COS、MinIO 等对象存储'],
-  ['拿来就能用', 'Docker 一条命令启动；内置示例基础资料、按行业模板开通功能、期初启用向导；中英文界面；用户手册覆盖每个页面的操作'],
-  ['容易二次开发', 'Spring Boot 4 + Vue 3 主流技术栈，Gradle 多模块、依赖单向，审批、状态流转、数据权限、明细行都有公共组件'],
-  ['多端协同', '电脑浏览器处理全部业务，微信小程序审批和外勤，手机 / PDA 扫码收发货和盘点，数据大屏投屏到车间和仓库'],
-  ['安全可靠', '菜单 / 按钮 / 接口三级权限和五种数据权限，操作日志与登录日志，强制下线，登录验证码与密码策略，审批留痕'],
-  ['可以做成 SaaS', '内置多租户、租户套餐和行业模板，软件服务商可以直接用它为多家客户提供在线 ERP 服务']
-]
-
-const AUDIENCE = [
-  ['中小制造企业', '从销售订单、MRP、生产工单、质量检验到成本核算的完整闭环，车间扫码报工、数据大屏'],
-  ['商贸、批发零售企业', '采购、销售、库存、多价格体系、客户价格等级、进销存报表、应收应付与资金管理'],
-  ['项目型、服务型企业', '项目计划与工时、成本核算、客户关系与服务工单、费用报销与审批'],
-  ['软件服务商、实施商', '免授权费的 ERP 底座，可二次开发后交付客户，或用多租户做成 SaaS 服务'],
-  ['开发者、学生', '完整的企业级 Java 项目：多模块架构、权限与多租户、工作流、AI 集成、Docker 部署']
-]
-
 const active = ref(MODULES[0].key)
 const current = computed(() => MODULES.find((m) => m.key === active.value)!)
-const img = (name: string) => withBase(`/images/home/${name}.jpg`)
+const img = (name: string) => withBase(`/images/${['home','answer','team','mobile'].includes(name)?'edition':'home'}/${name}.jpg`)
 
-const STACK = ['Java 17', 'Spring Boot 4.1', 'Spring Security', 'MyBatis-Plus 3.5', 'Flowable 8', 'Redis', 'MySQL 8', 'Vue 3.5', 'Vite 7', 'Ant Design Vue 4', 'Pinia', 'ECharts 5']
+const STACK = ['Java 17', 'Spring Boot 4.1', 'Spring Security', 'MyBatis-Plus 3.5', 'Flowable 8', 'Redis', 'MySQL 8', 'Vue 3.5', 'Vite 7', 'Ant Design Vue 4', 'Pinia', 'ECharts 6']
 </script>
 
 <template>
@@ -119,61 +83,7 @@ const STACK = ['Java 17', 'Spring Boot 4.1', 'Spring Security', 'MyBatis-Plus 3.
     <section class="shot-hero">
       <div class="browser">
         <div class="bar"><i /><i /><i /></div>
-        <img :src="img('dashboard')" alt="柠檬ERP 工作台" />
-      </div>
-    </section>
-
-    <section class="stats">
-      <div v-for="s in STATS" :key="s.label" class="stat">
-        <div class="value">{{ s.value }}</div>
-        <div class="label">{{ s.label }}</div>
-      </div>
-    </section>
-
-    <section class="block demo">
-      <h2>在线体验</h2>
-      <p class="sub">无需安装，打开浏览器即可体验全部功能（演示环境只能查看，不能修改数据）</p>
-      <div class="demo-card">
-        <div class="demo-info">
-          <div class="row"><span>演示地址</span><a href="https://erp.dqq.me" target="_blank" rel="noreferrer">https://erp.dqq.me</a></div>
-          <div class="row"><span>租户</span><b>柠檬科技</b></div>
-          <div class="row"><span>账号</span><b>admin</b> / <b>admin123</b>（超级管理员）</div>
-          <div class="row"><span></span><b>test</b> / <b>admin123</b>（普通用户，只读）</div>
-        </div>
-        <a class="btn primary" href="https://erp.dqq.me" target="_blank" rel="noreferrer">立即体验</a>
-      </div>
-    </section>
-
-    <section id="why" class="block">
-      <h2>为什么选择柠檬ERP</h2>
-      <p class="sub">同样是 ERP，柠檬ERP 不收一分钱授权费，也不把核心功能藏在商业版里</p>
-      <div class="compare-wrap">
-        <table class="compare">
-          <thead><tr><th></th><th>商业 ERP 软件</th><th>「开源版 + 商业版」的开源 ERP</th><th class="me">柠檬ERP</th></tr></thead>
-          <tbody>
-            <tr v-for="r in COMPARE" :key="r[0]"><th>{{ r[0] }}</th><td>{{ r[1] }}</td><td>{{ r[2] }}</td><td class="me">{{ r[3] }}</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="block">
-      <h2>核心优势</h2>
-      <p class="sub">省钱、全面、自主可控，同时足够好用、足够好改</p>
-      <div class="adv">
-        <div v-for="(a, i) in ADVANTAGES" :key="a[0]" class="adv-item">
-          <span class="no">{{ String(i + 1).padStart(2, '0') }}</span>
-          <h4>{{ a[0] }}</h4>
-          <p>{{ a[1] }}</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="block">
-      <h2>适合谁使用</h2>
-      <p class="sub">从几十人的小工厂到为多家客户服务的软件公司，都能找到合适的用法</p>
-      <div class="aud">
-        <div v-for="a in AUDIENCE" :key="a[0]" class="aud-item"><h4>{{ a[0] }}</h4><p>{{ a[1] }}</p></div>
+        <img :src="img('home')" alt="柠檬ERP 工作区" />
       </div>
     </section>
 
@@ -205,14 +115,7 @@ const STACK = ['Java 17', 'Spring Boot 4.1', 'Spring Security', 'MyBatis-Plus 3.
       </a>
     </section>
 
-    <section class="block">
-      <h2>舒适的使用体验</h2>
-      <p class="sub">顶部模块导航、多标签页、全局菜单搜索，支持深色模式和中英文界面切换</p>
-      <div class="browser dark-shot">
-        <div class="bar"><i /><i /><i /></div>
-        <img :src="img('dashboard-dark')" alt="深色模式" />
-      </div>
-    </section>
+
 
     <section class="block">
       <h2>主流技术栈</h2>
@@ -222,47 +125,6 @@ const STACK = ['Java 17', 'Spring Boot 4.1', 'Spring Security', 'MyBatis-Plus 3.
       </div>
     </section>
 
-    <section id="open-source" class="block">
-      <h2>真正 100% 开源</h2>
-      <p class="sub">不是「开源版 + 商业版」，你在演示环境和文档中看到的全部功能，都在 GitHub 上完整开源</p>
-      <div class="oss">
-        <div class="oss-item"><h4>全部功能开源</h4><p>供应链、仓储、生产、质量、财务、人力、客户、项目、商务智能、AI，没有任何模块收费或闭源</p></div>
-        <div class="oss-item"><h4>没有功能限制</h4><p>没有授权码和激活，系统本身不限制用户数、租户数和单据量（SaaS 模式下租户的账号上限由你自己设置），也没有隐藏的高级功能</p></div>
-        <div class="oss-item"><h4>免费商用</h4><p>基于 Apache-2.0 协议，个人与企业都可以免费使用、修改、二次开发和商业部署，保留版权声明即可</p></div>
-        <div class="oss-item"><h4>文档同样开放</h4><p>250 多页用户手册和开发文档、Docker 一键部署脚本全部公开，可以独立完成部署和二次开发</p></div>
-      </div>
-    </section>
-
-    <section class="block cta">
-      <h2>三步运行柠檬ERP</h2>
-      <div class="steps">
-        <div class="step"><b>1</b><div><h4>初始化数据库</h4><code>mysql lemon_erp &lt; sql/init.sql</code></div></div>
-        <div class="step"><b>2</b><div><h4>启动后端</h4><code>./gradlew bootRun</code></div></div>
-        <div class="step"><b>3</b><div><h4>启动前端</h4><code>cd lemon-web &amp;&amp; npm run dev</code></div></div>
-      </div>
-      <div class="docker">
-        <span>或者使用 Docker 一键部署</span>
-        <code>cd docker &amp;&amp; cp .env.example .env &amp;&amp; docker compose up -d --build</code>
-        <a :href="withBase('/dev/deploy/docker')">部署说明 →</a>
-      </div>
-      <div class="actions">
-        <a class="btn primary" href="https://erp.dqq.me" target="_blank" rel="noreferrer">在线演示</a>
-        <a class="btn" :href="withBase('/dev/start/')">阅读开发文档</a>
-        <a class="btn" href="https://github.com/MakeSomeFakeNews/lemon-erp" target="_blank" rel="noreferrer">GitHub 源码</a>
-      </div>
-    </section>
-
-    <section id="contact" class="block">
-      <h2>联系我们</h2>
-      <p class="sub">商务合作、定制开发、部署实施或使用中遇到问题，欢迎联系</p>
-      <div class="contact">
-        <div class="contact-item"><span>电话</span><b>17701123202</b></div>
-        <div class="contact-item"><span>微信</span><b>ZHZYM23</b></div>
-        <div class="contact-item"><span>邮箱</span><a href="mailto:zmissu@163.com"><b>zmissu@163.com</b></a></div>
-        <div class="contact-item"><span>问题反馈</span><a href="https://github.com/MakeSomeFakeNews/lemon-erp/issues" target="_blank" rel="noreferrer"><b>GitHub Issues</b></a></div>
-      </div>
-      <WeChatGroup />
-    </section>
   </div>
 </template>
 
